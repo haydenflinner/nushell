@@ -58,7 +58,8 @@ pub struct Absolute;
 
 impl private::Sealed for Absolute {
     fn invariants_satisfied<P: AsRef<OsStr> + ?Sized>(path: &P) -> bool {
-        std::path::Path::new(path).is_absolute()
+        let path = std::path::Path::new(path);
+        path.is_absolute() || crate::helpers::fsless_is_absolute(path)
     }
 }
 

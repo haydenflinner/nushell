@@ -1150,9 +1150,11 @@ impl EngineState {
             // for the purpose of PWD, a root path is acceptable.
             if path.parent().is_some() && nu_path::has_trailing_slash(path.as_ref()) {
                 Err(error("$env.PWD contains trailing slashes", &path))
-            } else if !path.exists() {
+            // wasm has no filesystem for exists()/is_dir() to ask;
+            // $env.PWD is the only directory truth there is.
+            } else if cfg!(not(target_arch = "wasm32")) && !path.exists() {
                 Err(error("$env.PWD points to a non-existent directory", &path))
-            } else if !path.is_dir() {
+            } else if cfg!(not(target_arch = "wasm32")) && !path.is_dir() {
                 Err(error("$env.PWD points to a non-directory", &path))
             } else {
                 Ok(path)

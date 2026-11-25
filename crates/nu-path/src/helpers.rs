@@ -106,3 +106,16 @@ mod test_is_windows_device_path {
         assert!(!is_windows_device_path(Path::new(r"\\?\dir\file")))
     }
 }
+
+/// wasm32's std has no path semantics at all: `Path::is_absolute`
+/// reports even `/x` as relative. The browser vfs still names files
+/// root-absolute, so treat a leading separator as absolute there.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn fsless_is_absolute(path: &Path) -> bool {
+    path.as_os_str().as_encoded_bytes().first() == Some(&b'/')
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn fsless_is_absolute(_: &Path) -> bool {
+    false
+}

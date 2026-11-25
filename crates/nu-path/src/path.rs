@@ -677,7 +677,7 @@ impl Path {
     #[must_use]
     #[inline]
     pub fn is_absolute(&self) -> bool {
-        self.inner.is_absolute()
+        self.inner.is_absolute() || crate::helpers::fsless_is_absolute(&self.inner)
     }
 
     // Returns `true` if the [`Path`] is relative, i.e., not absolute.

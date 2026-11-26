@@ -247,7 +247,7 @@ pub fn find_in_dirs_env(
     // Choose whether to use file-relative or PWD-relative path
     let cwd = if let Some(pwd) = stack.get_env_var(engine_state, "FILE_PWD") {
         let cwd = env_to_string("FILE_PWD", pwd, engine_state, stack)?;
-        if Path::new(&cwd).is_absolute() {
+        if nu_path::Path::new(&cwd).is_absolute() {
             cwd
         } else {
             return Err(ShellError::Generic(GenericError::new(
@@ -263,11 +263,23 @@ pub fn find_in_dirs_env(
     };
 
     let check_dir = |lib_dirs: Option<&Value>| -> Option<PathBuf> {
-        fn exists_with<P: AsRef<Path>, Q: AsRef<Path>>(path: P, relative_to: Q) -> Option<PathBuf> {
-            let path = absolute_with(path, relative_to).ok()?;
-            path.exists().then_some(path)
-        }
-        if let Some(p) = exists_with(filename, &cwd) {
+        let exists_with = |path: &Path, relative_to: &Path| -> Option<PathBuf> {
+            #[cfg(target_arch = "wasm32")]
+            {
+                // No filesystem to stat; the virtual paths the parser
+                // merged are the files that exist.
+                let joined = relative_to.join(path);
+                let name = joined.to_string_lossy();
+                let name = name.strip_prefix('/').unwrap_or(&name);
+                return engine_state.find_virtual_path(name).map(|_| joined);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let path = absolute_with(path, relative_to).ok()?;
+                path.exists().then_some(path)
+            }
+        };
+        if let Some(p) = exists_with(Path::new(filename), Path::new(&cwd)) {
             return Some(p);
         }
         let path = Path::new(filename);
@@ -281,8 +293,8 @@ pub fn find_in_dirs_env(
             .iter()
             .map(|lib_dir| -> Option<PathBuf> {
                 let dir = lib_dir.to_path().ok()?;
-                let dir_abs = exists_with(dir, &cwd)?;
-                exists_with(filename, dir_abs)
+                let dir_abs = exists_with(dir.as_path(), Path::new(&cwd))?;
+                exists_with(Path::new(filename), dir_abs.as_path())
             })
             .find(Option::is_some)
             .flatten()

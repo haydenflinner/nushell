@@ -1063,6 +1063,15 @@ impl EngineState {
             .expect("internal error: missing virtual path")
     }
 
+    /// Look up a virtual path by name, the eval-time counterpart of
+    /// `StateWorkingSet::find_virtual_path`.
+    pub fn find_virtual_path(&self, name: &str) -> Option<&VirtualPath> {
+        self.virtual_paths
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v)
+    }
+
     pub fn next_span_start(&self) -> usize {
         if let Some(cached_file) = self.files.last() {
             cached_file.covered_span.end

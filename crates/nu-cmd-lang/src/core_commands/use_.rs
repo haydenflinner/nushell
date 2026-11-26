@@ -117,8 +117,23 @@ This command is a parser keyword. For details, check:
                 )?;
                 // module_arg_str maybe a directory, in this case
                 // find_in_dirs_env returns a directory.
+                let is_dir = |path: &std::path::Path| -> bool {
+                    #[cfg(target_arch = "wasm32")]
+                    {
+                        let name = path.to_string_lossy();
+                        let name = name.strip_prefix('/').unwrap_or(&name);
+                        matches!(
+                            engine_state.find_virtual_path(name),
+                            Some(nu_protocol::engine::VirtualPath::Dir(_))
+                        )
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        path.is_dir()
+                    }
+                };
                 let maybe_parent = maybe_file_path_or_dir.as_ref().and_then(|path| {
-                    if path.is_dir() {
+                    if is_dir(path) {
                         Some(path.to_path_buf())
                     } else {
                         path.parent().map(|p| p.to_path_buf())
@@ -136,7 +151,7 @@ This command is a parser keyword. For details, check:
                 }
 
                 if let Some(path) = maybe_file_path_or_dir {
-                    let module_file_path = if path.is_dir() {
+                    let module_file_path = if is_dir(&path) {
                         // the existence of `mod.nu` is verified in parsing time
                         // so it's safe to use it here.
                         Value::string(path.join("mod.nu").to_string_lossy(), call.head)
